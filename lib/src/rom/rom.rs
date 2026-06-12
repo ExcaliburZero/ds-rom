@@ -1,8 +1,9 @@
 use std::{
     backtrace::Backtrace,
+    collections::HashSet,
     io::{self, Cursor, Write},
     mem::size_of,
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use serde::{Deserialize, Serialize};
@@ -599,10 +600,14 @@ impl<'a> Rom<'a> {
         {
             log::info!("Saving ROM assets");
             let files_path = path.join(&self.config.files_dir);
+            let mut created_dirs: HashSet<PathBuf> = HashSet::new();
             self.files.traverse_files(["/"], |file, path| {
                 let path = files_path.join(path);
                 // TODO: Rewrite traverse_files as an iterator so these errors can be returned
-                create_dir_all(&path).expect("failed to create file directory");
+                if created_dirs.insert(path.clone()) {
+                    // Only create if new, otherwise would spend time on unnecessary sys calls
+                    create_dir_all(&path).expect("failed to create file directory");
+                }
                 create_file(path.join(file.name()))
                     .expect("failed to create file")
                     .write_all(file.contents())
